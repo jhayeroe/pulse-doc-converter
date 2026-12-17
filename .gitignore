@@ -2,6 +2,7 @@ node_modules/
 release/
 dist/
 renderer-dist/
+site-dist/
 .DS_Store
 Thumbs.db
 npm-debug.log*
