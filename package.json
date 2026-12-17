@@ -1,0 +1,31 @@
+{
+  "name": "pulse-doc-converter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pulse Doc Converter for Windows laptops",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "build:renderer": "vite build",
+    "dist:win": "npm run build:renderer && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "jspdf": "^3.0.1",
+    "pdfjs-dist": "^5.4.296"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12",
+    "concurrently": "^9.2.1",
+    "vite": "^7.2.2",
+    "wait-on": "^8.0.5"
+  },
+  "build": {
+    "appId": "com.rs8.pulse.docconverter",
+    "productName": "Pulse Doc Converter",
+    "directories": { "output": "release" },
+    "files": ["electron/**/*", "renderer-dist/**/*", "scripts/**/*", "assets/**/*", "package.json", "node_modules/**/*"],
+    "win": { "target": "nsis", "artifactName": "Pulse-Doc-Converter-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
+  }
+}

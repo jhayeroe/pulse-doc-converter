@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f6f8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ws://127.0.0.1:5173" />
+    <title>Pulse Doc Converter</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Pulse Doc Converter home">
+          <span class="brand-mark"><span></span><span></span><span></span></span>
+          <span class="brand-name">PULSE <b>DOC</b></span>
+        </a>
+        <div class="topbar-right"><span class="local-pill"><i></i> LOCAL CONVERSION</span><button class="icon-button" id="themeButton" title="Switch theme" aria-label="Switch theme">◐</button></div>
+      </header>
+
+      <main>
+        <section class="intro">
+          <p class="eyebrow">DOCUMENT WORKSPACE <span>·</span> WINDOWS EDITION</p>
+          <h1>Make your documents<br /><em>ready to share.</em></h1>
+          <p class="intro-copy">Convert Word files into clean PDFs or crisp page images. Your files stay on this laptop.</p>
+        </section>
+
+        <section class="workspace-card" aria-label="Document conversion workspace">
+          <div class="workspace-head">
+            <div><span class="step-label">01 <span>/</span> ADD A DOCUMENT</span><h2>Choose a file</h2></div>
+            <span class="format-limit">DOC · DOCX</span>
+          </div>
+
+          <button class="dropzone" id="wordDrop" type="button">
+            <span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg></span>
+            <span class="drop-title">Drop your Word file here</span>
+            <span class="drop-subtitle">or <b>browse files</b> on your laptop</span>
+            <span class="drop-footnote">DOC or DOCX · processed privately on this device</span>
+          </button>
+
+          <div class="selected-file hidden" id="selectedFile">
+            <span class="file-badge">W</span><span class="file-meta"><b id="fileName">document.docx</b><small id="fileSize">Word document</small></span><button id="clearFile" class="remove-file" title="Remove file" aria-label="Remove selected file">×</button>
+          </div>
+
+          <div class="divider"><span>THEN CHOOSE YOUR OUTPUT</span></div>
+          <div class="format-grid">
+            <button class="format-card selected" data-format="pdf" type="button">
+              <span class="format-symbol pdf-symbol">PDF</span><span class="format-text"><b>PDF document</b><small>One file · original page layout</small></span><span class="format-arrow">↗</span>
+            </button>
+            <button class="format-card" data-format="jpg" type="button">
+              <span class="format-symbol jpg-symbol">JPG</span><span class="format-text"><b>JPG page images</b><small>Separate files · 200 DPI · no ZIP</small></span><span class="format-arrow">↗</span>
+            </button>
+          </div>
+
+          <div class="status-area hidden" id="statusArea" aria-live="polite">
+            <span class="status-icon" id="statusIcon">✓</span><div class="status-copy"><b id="statusTitle">Ready</b><span id="statusText"></span></div><button id="openOutput" class="text-action hidden">Open output folder <span>↗</span></button>
+          </div>
+          <div class="progress-track hidden" id="progressTrack"><span id="progressBar"></span></div>
+          <p class="hint-line">Selecting an output starts conversion automatically.</p>
+        </section>
+
+        <section class="paste-card" id="pasteCard" tabindex="0" aria-label="Paste an image from clipboard">
+          <span class="paste-icon">⌘</span><span><b>Have an image to convert?</b><small>Paste with Ctrl+V, or choose an image file.</small></span><button id="chooseImage" class="secondary-button" type="button">Choose image</button>
+        </section>
+
+        <footer class="footer"><span>BUILT FOR YOUR DESKTOP WORKFLOW</span><span>MICROSOFT WORD REQUIRED FOR DOC / DOCX</span></footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

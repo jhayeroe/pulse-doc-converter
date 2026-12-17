@@ -1,0 +1,7 @@
+node_modules/
+release/
+dist/
+renderer-dist/
+.DS_Store
+Thumbs.db
+npm-debug.log*
