@@ -375,7 +375,8 @@ function setSignatureFromPad() {
   if (signatureHasPlacement()) updateSignatureOverlay();
   $('#placeSignature').disabled = !currentPageIsUpright;
   $('#saveSignedPdf').disabled = signaturePlacements.size === 0;
-  signatureStatus(signatureHasPlacement() ? 'Signature updated on placed pages.' : 'Signature ready. Choose “Place on this page” to add it.');
+  if (!currentPageIsUpright) signatureStatus('This page is rotated. Choose an upright page to place the signature accurately.', true);
+  else signatureStatus(signatureHasPlacement() ? 'Signature updated on placed pages.' : 'Signature ready. Choose “Place on this page” to add it.');
 }
 
 async function saveSignedPdf() {
@@ -412,8 +413,11 @@ async function saveSignedPdf() {
     await saveFiles([{ blob: signedBlob, name: outputName }]);
     signatureStatus(`${outputName} saved. Your original PDF is unchanged.`);
   } catch (error) {
-    console.error('Pulse Doc Converter signing error:', error);
-    signatureStatus('Could not save this PDF. It may be protected or damaged; your original file is unchanged.', true);
+    if (error.name === 'AbortError') signatureStatus('Save canceled. Your original PDF is unchanged.');
+    else {
+      console.error('Pulse Doc Converter signing error:', error);
+      signatureStatus('Could not save this PDF. It may be protected or damaged; your original file is unchanged.', true);
+    }
   } finally {
     setBusy(false);
     $('#closeSignature').disabled = false;
@@ -552,7 +556,11 @@ $('#clearSignature').addEventListener('click', () => {
   signatureStatus('Signature cleared. Draw or upload a new one.');
 });
 $('#uploadSignature').addEventListener('click', () => $('#signatureFileInput').click());
-$('#signatureFileInput').addEventListener('change', () => addUploadedSignature($('#signatureFileInput').files[0]));
+$('#signatureFileInput').addEventListener('change', () => {
+  const input = $('#signatureFileInput');
+  addUploadedSignature(input.files[0]);
+  input.value = '';
+});
 $('#signaturePad').addEventListener('pointerdown', event => {
   const pad = $('#signaturePad');
   const context = pad.getContext('2d');
