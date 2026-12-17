@@ -79,7 +79,7 @@
               <button class="icon-button" id="closeSignature" type="button" aria-label="Close signature editor">×</button>
             </header>
             <div class="signature-layout">
-              <section class="signature-preview-panel" aria-label="PDF page preview">
+              <section class="signature-preview-panel" id="signaturePreviewPanel" aria-label="PDF page preview">
                 <div class="preview-toolbar">
                   <button class="secondary-button" id="prevSignPage" type="button" aria-label="Previous page">←</button>
                   <span>Page <b id="signPageNumber">1</b> of <b id="signPageCount">1</b></span>
@@ -98,6 +98,7 @@
                   <button class="secondary-button" id="clearSignature" type="button">Clear</button>
                   <button class="secondary-button" id="uploadSignature" type="button">Upload signature image</button>
                 </div>
+                <button class="secondary-button place-signature-button" id="placeSignature" type="button" disabled>Place on this page</button>
                 <input class="hidden" id="signatureFileInput" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" />
                 <label class="signature-size">Signature size <input id="signatureSize" type="range" min="16" max="45" value="30" /><span id="signatureSizeValue">30%</span></label>
                 <div class="signature-note"><span class="note-lock">✓</span><span>Your PDF and signature stay on this device.</span></div>
