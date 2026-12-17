@@ -123,7 +123,8 @@ async function imageToPdf(file) {
     });
     const orientation = image.naturalWidth > image.naturalHeight ? 'landscape' : 'portrait';
     const pdf = new jsPDF({ orientation, unit: 'pt', format: [image.naturalWidth, image.naturalHeight], compress: true });
-    pdf.addImage(image, imageBlob.type === 'image/png' ? 'PNG' : 'JPEG', 0, 0, image.naturalWidth, image.naturalHeight);
+    const imageBytes = new Uint8Array(await imageBlob.arrayBuffer());
+    pdf.addImage(imageBytes, imageBlob.type === 'image/png' ? 'PNG' : 'JPEG', 0, 0, image.naturalWidth, image.naturalHeight);
     return pdf.output('blob');
   } finally {
     URL.revokeObjectURL(imageUrl);
