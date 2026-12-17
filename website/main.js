@@ -72,6 +72,8 @@ function setFile(file) {
   $('#fileBadge').classList.toggle('pdf-badge', isPdf(file));
   $('#selectedFile').classList.remove('hidden');
   dropzone.classList.add('compact');
+  $('#dropTitle').textContent = 'File ready — click to replace';
+  $('#browseLabel').textContent = 'Replace file';
   $('#statusArea').classList.add('hidden');
   outputFormat = isPdf(file) ? 'jpg' : 'pdf';
   formatCards.forEach(card => {
@@ -87,6 +89,8 @@ function clearFile() {
   $('#selectedFile').classList.add('hidden');
   $('#statusArea').classList.add('hidden');
   dropzone.classList.remove('compact');
+  $('#dropTitle').textContent = 'Drop a file here';
+  $('#browseLabel').textContent = 'Choose a file';
   formatCards.forEach(card => { card.disabled = false; card.classList.toggle('selected', card.dataset.format === 'pdf'); });
   outputFormat = 'pdf';
 }
@@ -264,7 +268,8 @@ function receiveFiles(files) {
   else notify('Paste, drop, or choose an image or PDF file.');
 }
 
-dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('click', event => { if (!event.target.closest('#browseButton')) fileInput.click(); });
+$('#browseButton').addEventListener('click', () => fileInput.click());
 dropzone.addEventListener('dragover', event => { event.preventDefault(); dropzone.classList.add('dragover'); });
 dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
 dropzone.addEventListener('drop', event => {
