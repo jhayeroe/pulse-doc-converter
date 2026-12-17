@@ -342,6 +342,7 @@ async function openSignatureEditor(file) {
 }
 
 async function closeSignatureEditor() {
+  if (busy) return;
   $('#signatureModal').classList.add('hidden');
   document.body.classList.remove('modal-open');
   if (signingPreview) {
@@ -371,8 +372,10 @@ async function saveSignedPdf() {
     signatureStatus('Draw or upload a signature and place it on at least one page.', true);
     return;
   }
+  const outputName = `${cleanName(signingFile.name)}_signed.pdf`;
   setBusy(true, 'Preparing signed PDF…');
   $('#saveSignedPdf').disabled = true;
+  $('#closeSignature').disabled = true;
   try {
     const bytes = signingBytes.slice();
     const documentToSave = await PDFDocument.load(bytes);
@@ -395,14 +398,14 @@ async function saveSignedPdf() {
     }
     const savedBytes = await documentToSave.save();
     const signedBlob = new Blob([savedBytes], { type: 'application/pdf' });
-    const name = `${cleanName(signingFile.name)}_signed.pdf`;
-    await saveFiles([{ blob: signedBlob, name }]);
-    signatureStatus(`${name} saved. Your original PDF is unchanged.`);
+    await saveFiles([{ blob: signedBlob, name: outputName }]);
+    signatureStatus(`${outputName} saved. Your original PDF is unchanged.`);
   } catch (error) {
     console.error('Pulse Doc Converter signing error:', error);
     signatureStatus('Could not save this PDF. It may be protected or damaged; your original file is unchanged.', true);
   } finally {
     setBusy(false);
+    $('#closeSignature').disabled = false;
     $('#saveSignedPdf').disabled = !signatureDataUrl || signaturePlacements.size === 0;
   }
 }
@@ -417,7 +420,7 @@ function signaturePoint(event) {
 }
 
 function addUploadedSignature(file) {
-  if (!file || !/^image\\/(png|jpeg)$/.test(file.type)) {
+  if (!file || !/^image\/(png|jpeg)$/.test(file.type)) {
     notify('Choose a PNG or JPG signature image.');
     return;
   }
