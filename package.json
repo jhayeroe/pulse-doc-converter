@@ -23,6 +23,7 @@
   "build": {
     "appId": "com.rs8.pulse.docconverter",
     "productName": "Pulse Doc Converter",
+    "asarUnpack": ["scripts/**/*"],
     "directories": { "output": "release" },
     "files": ["electron/**/*", "renderer-dist/**/*", "scripts/**/*", "assets/**/*", "package.json", "node_modules/**/*"],
     "win": { "target": "nsis", "artifactName": "Pulse-Doc-Converter-Setup-${version}.${ext}" },

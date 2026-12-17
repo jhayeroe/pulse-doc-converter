@@ -61,7 +61,9 @@ app.whenReady().then(() => {
     }
     const outputPath = path.join(path.dirname(sourcePath), `${path.parse(sourcePath).name}.pdf`);
     const tempPath = path.join(app.getPath('temp'), `pulse-doc-${Date.now()}-${Math.random().toString(16).slice(2)}.pdf`);
-    const scriptPath = path.join(__dirname, '../scripts/word-to-pdf.ps1');
+    const scriptPath = app.isPackaged
+      ? path.join(process.resourcesPath, 'app.asar.unpacked', 'scripts', 'word-to-pdf.ps1')
+      : path.join(__dirname, '../scripts/word-to-pdf.ps1');
     await runPowerShell(scriptPath, sourcePath, tempPath);
     return { tempPath, outputPath };
   });
