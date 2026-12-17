@@ -7,6 +7,7 @@ Website: https://jhayeroe.github.io/pulse-doc-converter/
 ## Current behavior
 
 - The website accepts pasted or selected images and PDFs. Images can be saved as PDF or JPG; PDF pages can be saved as separate 200-DPI JPG files. No ZIP is created.
+- PDF files can receive a visible signature drawn with a mouse or touch screen, or uploaded as a PNG/JPG. Users can place it on upright pages, resize it, and save a separate signed copy. This is a visual signature mark, not a certificate-based digital signature.
 - Website conversions happen in the browser. Documents are not uploaded to a conversion server.
 - Word `.doc` and `.docx` files are rendered by Microsoft Word through Windows automation, preserving the document's pagination and layout as closely as Word's PDF export allows.
 - PDF output is written beside the original Word file with the same base filename.
