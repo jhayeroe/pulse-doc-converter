@@ -123,7 +123,7 @@ async function imageToPdf(file) {
     });
     const orientation = image.naturalWidth > image.naturalHeight ? 'landscape' : 'portrait';
     const pdf = new jsPDF({ orientation, unit: 'pt', format: [image.naturalWidth, image.naturalHeight], compress: true });
-    pdf.addImage(imageBlob, imageBlob.type === 'image/png' ? 'PNG' : 'JPEG', 0, 0, image.naturalWidth, image.naturalHeight);
+    pdf.addImage(image, imageBlob.type === 'image/png' ? 'PNG' : 'JPEG', 0, 0, image.naturalWidth, image.naturalHeight);
     return pdf.output('blob');
   } finally {
     URL.revokeObjectURL(imageUrl);
@@ -212,7 +212,10 @@ async function convert() {
     setStatus('Conversion ready', detail, 'success');
   } catch (error) {
     if (error.name === 'AbortError') setStatus('Canceled', 'Existing files were kept.', 'working');
-    else setStatus('Conversion didn’t finish', error.message || 'Please retry with this file.', 'error');
+    else {
+      console.error('Pulse Doc Converter conversion error:', error);
+      setStatus('Conversion didn’t finish', 'We couldn’t process this file. Please try another image or PDF, then convert again.', 'error');
+    }
   } finally {
     setBusy(false);
   }
