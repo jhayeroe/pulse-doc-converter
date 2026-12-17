@@ -321,14 +321,14 @@ async function renderSignaturePage() {
 async function openSignatureEditor(file) {
   if (!file || !isPdf(file) || busy) return;
   signingFile = file;
-  signingBytes = new Uint8Array(await file.arrayBuffer());
+  signingBytes = null;
+  signingPdf = null;
+  signingPreview = null;
   signatureDataUrl = '';
   signatureAspect = 800 / 220;
   signaturePlacements = new Map();
   signPageNumber = 1;
   currentPlacement = null;
-  signingPdf = await PDFDocument.load(signingBytes);
-  signingPreview = await pdfjsLib.getDocument({ data: signingBytes.slice() }).promise;
   const pad = $('#signaturePad');
   pad.getContext('2d').clearRect(0, 0, pad.width, pad.height);
   $('#signatureFileInput').value = '';
@@ -336,9 +336,20 @@ async function openSignatureEditor(file) {
   document.body.classList.add('modal-open');
   $('#signingFilename').textContent = file.name;
   $('#signatureStatus').dataset.state = 'normal';
-  signatureStatus('Draw or upload a signature, then place it on this page.');
+  $('#placeSignature').disabled = true;
+  $('#saveSignedPdf').disabled = true;
+  signatureStatus('Loading the PDF preview…');
   await new Promise(resolve => requestAnimationFrame(resolve));
-  await renderSignaturePage();
+  try {
+    signingBytes = new Uint8Array(await file.arrayBuffer());
+    signingPdf = await PDFDocument.load(signingBytes);
+    signingPreview = await pdfjsLib.getDocument({ data: signingBytes.slice() }).promise;
+    await renderSignaturePage();
+  } catch (error) {
+    console.error('Pulse Doc Converter could not open a PDF for signing:', error);
+    signatureStatus('Could not open this PDF. It may be protected or damaged.', true);
+    throw error;
+  }
 }
 
 async function closeSignatureEditor() {
