@@ -32,12 +32,15 @@
             <button class="folder-button" id="chooseFolder" type="button" title="Choose where converted files are saved">Choose save folder</button>
           </div>
 
-          <button class="dropzone" id="dropzone" type="button">
-            <span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg></span>
-            <span class="drop-title">Paste an image with Ctrl+V</span>
-            <span class="drop-subtitle">or <b>browse files</b> or drag an image/PDF here</span>
+          <div class="dropzone" id="dropzone" aria-label="File upload and drop area">
+            <div class="drop-copy">
+              <span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg></span>
+              <span class="drop-title" id="dropTitle">Drop a file here</span>
+              <span class="drop-subtitle">or paste an image or PDF with <kbd>Ctrl+V</kbd></span>
+            </div>
+            <button class="browse-button" id="browseButton" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h6l2 2h9v8.75a2.25 2.25 0 0 1-2.25 2.25H5.75a2.25 2.25 0 0 1-2.25-2.25V7.5Z"/><path d="M3.5 10h17"/></svg><span id="browseLabel">Choose a file</span></button>
             <span class="drop-footnote">JPG · PNG · WEBP · BMP · PDF · processed in your browser</span>
-          </button>
+          </div>
 
           <div class="selected-file hidden" id="selectedFile">
             <span class="file-badge" id="fileBadge">IMG</span><span class="file-meta"><b id="fileName">image.png</b><small id="fileDetails">Ready to convert</small></span><button id="clearFile" class="remove-file" title="Remove selected file" aria-label="Remove selected file">×</button>
