@@ -1,17 +1,6 @@
 name: Build Pulse Doc Converter Android APK
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'android/**'
-      - 'website/**'
-      - 'tests/**'
-      - 'vite.android.config.mjs'
-      - 'package.json'
-      - '.github/workflows/build-android.yml'
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -7,6 +7,7 @@ on:
       - 'website/**'
       - 'vite.site.config.mjs'
       - 'package.json'
+      - 'tests/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -36,6 +37,8 @@ jobs:
         run: npm install
       - name: Build static website
         run: npm run build:site
+      - name: Validate signature and PWA build
+        run: node --test tests/signature.test.mjs tests/pwa-build.test.mjs
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

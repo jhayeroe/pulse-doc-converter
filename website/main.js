@@ -794,21 +794,136 @@ window.addEventListener('keydown', event => {
   }
 });
 
+// Shared PDFs should launch directly into the existing viewer/signature editor.
+async function openIncomingFile(file) {
+  if (!file || (!isPdf(file) && !isImage(file))) {
+    notify('Choose a supported PDF or image file.');
+    return;
+  }
+  if (busy || signatureRenderBusy || signatureLoading) {
+    notify('Finish the current operation, then reopen the file.');
+    return;
+  }
+  if (signingFile) {
+    if (signaturePlacements.size && !window.confirm('Open the new file and discard current unsaved signature placements?')) return;
+    await closeSignatureEditor();
+  }
+  setFile(file);
+  if (isPdf(file)) await openSignatureEditor(file);
+}
+
+if (!native) {
+  const appScope = new URL(import.meta.env.BASE_URL, location.origin);
+  const installButton = $('#installApp');
+  const displayMode = matchMedia('(display-mode: standalone)');
+  let deferredInstall = null;
+  let installed = displayMode.matches || navigator.standalone === true;
+  let serviceReady = false;
+
+  function updateInstallUI() {
+    document.documentElement.classList.toggle('installed-app', installed);
+    installButton.classList.toggle('hidden', installed || !('serviceWorker' in navigator));
+    if (installed) $('#editionLabel').textContent = 'INSTALLED APP';
+  }
+  updateInstallUI();
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    deferredInstall = event;
+    updateInstallUI();
+  });
+  window.addEventListener('appinstalled', () => {
+    installed = true;
+    deferredInstall = null;
+    updateInstallUI();
+    notify('Pulse Doc Converter is installed.');
+  });
+  displayMode.addEventListener('change', event => {
+    installed = event.matches;
+    updateInstallUI();
+  });
+  installButton.addEventListener('click', async () => {
+    if (installed) return;
+    if (!serviceReady) {
+      notify('Preparing the app. Wait a moment, then try Install app again.');
+      return;
+    }
+    if (deferredInstall) {
+      const prompt = deferredInstall;
+      deferredInstall = null;
+      try {
+        await prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice.outcome !== 'accepted') notify('Installation canceled. You can try again from the Chrome menu.');
+      } catch { notify('Open Chrome’s menu and choose Install app.'); }
+    } else {
+      notify('In Chrome, open ⋮ → Install app. Choose Install, not Create shortcut.');
+    }
+  });
+
+  const inboxModuleUrl = new URL('pwa-inbox.mjs', appScope).href;
+  async function receiveShare() {
+    const url = new URL(location.href);
+    const token = url.searchParams.get('shared');
+    const error = url.searchParams.get('shareError');
+    if (token || error) {
+      url.searchParams.delete('shared');
+      url.searchParams.delete('shareError');
+      history.replaceState(null, '', url.href);
+    }
+    try {
+      const { takeSharedFile, purgeExpired } = await import(/* @vite-ignore */ inboxModuleUrl);
+      if (token) {
+        const file = await takeSharedFile(token);
+        if (file) await openIncomingFile(file);
+        else notify('Shared file expired or is unavailable. Share it again from your file manager.');
+      } else if (error) {
+        const messages = {
+          'multiple': 'Share only one PDF or image at a time.',
+          'too-large': 'The shared file is over 100 MB. Open it using Choose a file instead.',
+          'unsupported': 'Share a PDF or supported image file.',
+          'unavailable': 'Could not receive the shared file. Try sharing again.'
+        };
+        notify(messages[error] || 'Could not receive the shared file.');
+      }
+      await purgeExpired();
+    } catch {
+      if (token || error) notify('Could not receive the shared file. Try selecting it in Pulse.');
+    }
+  }
+
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    // A stable scope and manifest ID make later releases update the same app.
+    navigator.serviceWorker.register(new URL('sw.js', appScope), {
+      scope: appScope.pathname, type: 'module', updateViaCache: 'none'
+    }).then(() => navigator.serviceWorker.ready).then(() => {
+      serviceReady = true;
+    }).catch(error => {
+      console.error('App installation setup failed:', error);
+      installButton.classList.add('hidden');
+    });
+  }
+  receiveShare();
+
+  // Desktop Chrome/Edge may provide files directly through the OS Open with menu.
+  if ('launchQueue' in window) {
+    window.launchQueue.setConsumer(async launch => {
+      if (!launch.files?.length) return;
+      if (launch.files.length !== 1) { notify('Open one file at a time.'); return; }
+      try { await openIncomingFile(await launch.files[0].getFile()); }
+      catch { notify('Unable to open that file. Try selecting it in Pulse.'); }
+    });
+  }
+}
+
 // Native Android file intents deliver a temporary, read-only content URI stream.
 if (native) {
   window.openPulsePdf = async (url, name) => {
     try {
-      if (busy || signatureRenderBusy || signatureLoading) { notify('Finish the current operation, then reopen the PDF.'); return; }
-      if (signingFile) {
-        if (signaturePlacements.size && !window.confirm('Open the new PDF and discard current unsaved signature placements?')) return;
-        await closeSignatureEditor();
-      }
       const response = await fetch(url);
       if (!response.ok) throw new Error('PDF could not be read.');
       const blob = await response.blob();
       const file = new File([blob], name || 'Document.pdf', { type: 'application/pdf' });
-      setFile(file);
-      await openSignatureEditor(file);
+      await openIncomingFile(file);
     } catch (error) {
       notify('Unable to open that PDF. Try selecting it in Pulse.');
     } finally {

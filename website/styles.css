@@ -128,8 +128,8 @@ body.modal-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 /* Mobile-native and precise signature interactions */
-.install-link { color: var(--red); font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.install-link:hover { text-decoration: underline; }
+.install-button { display: inline-flex; gap: 4px; align-items: center; padding: 9px 12px; min-height: 36px; border: 1px solid #e69aa0; border-radius: 9px; background: var(--red-pale); color: var(--red); font-size: 11px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.install-button:hover { border-color: var(--red); }.install-button:focus-visible { outline: 3px solid #d51d2a46; outline-offset: 2px; }
 .signature-overlay { display: block; border: 1px dashed #d51d2a; filter: none; touch-action: none; }
 .signature-overlay img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
 .signature-resize { position: absolute; right: 0; bottom: 0; transform: translate(25%, 25%); width: 30px; height: 30px; border: 2px solid white; background: var(--red); color: white; border-radius: 8px; font-weight: 800; cursor: nwse-resize; touch-action: none; padding: 0; }
@@ -142,7 +142,7 @@ body.modal-open { overflow: hidden; }
 .pdf-preview canvas { width: 100%; height: 100%; border-radius: 2px; }
 .preview-toolbar .secondary-button { min-width: 42px; min-height: 42px; font-size: 16px; }
 .signature-dialog { overscroll-behavior: contain; }
-.native-app .install-link { display: none; }
+.native-app .install-button, .installed-app .install-button { display: none; }
 .native-app .drop-subtitle { display: none; }
 .native-app .drop-footnote { font-size: 11px; }
 .native-app .word-note { display: none; }
@@ -167,3 +167,5 @@ body.modal-open { overflow: hidden; }
 .pdf-scroll { max-height: 65vh; overflow: auto; padding: 3px 8px 8px 3px; background: var(--surface-soft); }
 .pdf-preview { flex-shrink: 0; }
 @media (max-width: 700px) { .pdf-zoom-toolbar .secondary-button { min-height: 40px; } .pdf-scroll { max-height: 58dvh; } }
+
+@media (max-width: 380px) { .install-button { padding: 6px 8px; font-size: 10px; min-height: 32px; } }
