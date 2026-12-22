@@ -10,18 +10,22 @@ on:
       - 'vite.android.config.mjs'
       - 'package.json'
       - '.github/workflows/build-android.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: pulse-doc-android
+  group: pulse-doc-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      variant: ${{ steps.build.outputs.variant }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,10 +49,10 @@ jobs:
       - name: Build Android APK
         id: build
         env:
-          KEYSTORE_B64: ${{ secrets.PULSE_ANDROID_KEYSTORE_B64 }}
-          PULSE_ANDROID_STORE_PASSWORD: ${{ secrets.PULSE_ANDROID_STORE_PASSWORD }}
-          PULSE_ANDROID_KEY_ALIAS: ${{ secrets.PULSE_ANDROID_KEY_ALIAS }}
-          PULSE_ANDROID_KEY_PASSWORD: ${{ secrets.PULSE_ANDROID_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.PULSE_ANDROID_KEYSTORE_B64 || '' }}
+          PULSE_ANDROID_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.PULSE_ANDROID_STORE_PASSWORD || '' }}
+          PULSE_ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.PULSE_ANDROID_KEY_ALIAS || '' }}
+          PULSE_ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.PULSE_ANDROID_KEY_PASSWORD || '' }}
         shell: bash
         run: |
           mkdir -p apk
@@ -76,10 +80,22 @@ jobs:
           name: Pulse-Doc-Converter-Android-${{ steps.build.outputs.variant }}
           path: apk/*.apk
           if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pulse-Doc-Converter-Android-${{ needs.build.outputs.variant }}
+          path: apk
       - name: Publish installable APK
         env:
           GH_TOKEN: ${{ github.token }}
-          VARIANT: ${{ steps.build.outputs.variant }}
+          VARIANT: ${{ needs.build.outputs.variant }}
         shell: bash
         run: |
           VERSION=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" android/app/build.gradle | head -1)
