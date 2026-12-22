@@ -8,7 +8,9 @@
     "start": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "build:renderer": "vite build",
     "build:site": "vite build --config vite.site.config.mjs",
-    "dist:win": "npm run build:renderer && electron-builder --win nsis --publish never"
+    "dist:win": "npm run build:renderer && electron-builder --win nsis --publish never",
+    "build:android-web": "vite build --config vite.android.config.mjs",
+    "test:signature": "node --test tests/signature.test.mjs"
   },
   "dependencies": {
     "jspdf": "^3.0.1",

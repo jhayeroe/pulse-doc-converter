@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f4f6f8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
     <meta name="description" content="Convert pasted images to PDF or JPG, and PDF pages to separate JPG images. Files stay on your device." />
@@ -16,12 +16,12 @@
           <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><defs><linearGradient id="pulseMark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f04450"/><stop offset="1" stop-color="#b81220"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="12" fill="url(#pulseMark)"/><path d="M13 8.5h9l6 6v16H13a2 2 0 0 1-2-2v-18a2 2 0 0 1 2-2Z" fill="#fff" opacity=".96"/><path d="M22 8.5v5a1 1 0 0 0 1 1h5" fill="none" stroke="#f7b1b5" stroke-width="1.4"/><path d="M14.5 21h3l2-4.5 3.1 9 2.3-5h3.6" fill="none" stroke="#c61b29" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="brand-name">PULSE <b>DOC</b></span>
         </a>
-        <div class="topbar-right"><span class="local-pill"><i></i> FILES STAY ON YOUR DEVICE</span><button class="icon-button" id="themeButton" title="Switch theme" aria-label="Switch theme">◐</button></div>
+        <div class="topbar-right"><a class="install-link" id="androidAppLink" href="https://github.com/jhayeroe/pulse-doc-converter/releases" target="_blank" rel="noreferrer">Android app ↗</a><span class="local-pill"><i></i> FILES STAY ON YOUR DEVICE</span><button class="icon-button" id="themeButton" title="Switch theme" aria-label="Switch theme">◐</button></div>
       </header>
 
       <main id="top">
         <section class="intro">
-          <p class="eyebrow">QUICK CONVERSION <span>·</span> WEB EDITION</p>
+          <p class="eyebrow">QUICK CONVERSION <span>·</span> <span id="editionLabel">WEB EDITION</span></p>
           <h1>Paste it in.<br /><em>Make it shareable.</em></h1>
           <p class="intro-copy">Turn copied images into PDFs or JPGs. Convert PDF pages into separate, high quality JPG images—all right in your browser.</p>
         </section>
@@ -55,7 +55,7 @@
               <span class="format-symbol jpg-symbol">JPG</span><span class="format-text"><b>JPG image pages</b><small>Separate files · 200 DPI · no ZIP</small></span><span class="format-arrow">↗</span>
             </button>
             <button class="format-card hidden" id="signCard" data-format="sign" type="button">
-              <span class="format-symbol sign-symbol">✍</span><span class="format-text"><b>Sign PDF</b><small>Add a visible signature</small></span><span class="format-arrow">↗</span>
+              <span class="format-symbol sign-symbol">✍</span><span class="format-text"><b>Open &amp; sign PDF</b><small>View pages or place a signature</small></span><span class="format-arrow">↗</span>
             </button>
           </div>
 
@@ -75,7 +75,7 @@
         <div class="signature-modal hidden" id="signatureModal" role="dialog" aria-modal="true" aria-labelledby="signatureTitle">
           <section class="signature-dialog">
             <header class="signature-header">
-              <div><span class="step-label">PULSE DOC CONVERTER</span><h2 id="signatureTitle">Sign your PDF</h2><p id="signingFilename" class="signing-filename"></p></div>
+              <div><span class="step-label">PULSE DOC CONVERTER</span><h2 id="signatureTitle">PDF viewer &amp; signer</h2><p id="signingFilename" class="signing-filename"></p></div>
               <button class="icon-button" id="closeSignature" type="button" aria-label="Close signature editor">×</button>
             </header>
             <div class="signature-layout">
@@ -85,23 +85,23 @@
                   <span>Page <b id="signPageNumber">1</b> of <b id="signPageCount">1</b></span>
                   <button class="secondary-button" id="nextSignPage" type="button" aria-label="Next page">→</button>
                 </div>
-                <div class="pdf-preview" id="pdfPreview"><canvas id="pdfPageCanvas"></canvas><img id="signatureOverlay" class="signature-overlay hidden" alt="Signature placement" draggable="false" /></div>
-                <p class="preview-help">Drag your signature to position it on this page.</p>
+                <div class="pdf-zoom-toolbar"><button class="secondary-button" id="zoomOut" type="button" aria-label="Zoom out">−</button><button class="secondary-button" id="zoomFit" type="button" title="Fit page">Fit</button><button class="secondary-button" id="zoomIn" type="button" aria-label="Zoom in">+</button></div><div class="pdf-scroll"><div class="pdf-preview" id="pdfPreview"><canvas id="pdfPageCanvas"></canvas><div id="signatureOverlay" class="signature-overlay hidden"><img id="signatureImage" alt="Signature placement" draggable="false" /><button type="button" id="signatureResize" class="signature-resize" aria-label="Drag to resize signature proportionally" title="Drag to resize">↘</button></div></div></div>
+                <p class="preview-help">Drag to move. Drag the red corner to resize proportionally.</p>
               </section>
               <section class="signature-tools" aria-label="Signature tools">
                 <div>
                   <span class="tool-label">01 / CREATE YOUR SIGNATURE</span>
-                  <h3>Draw with your mouse or finger</h3>
+                  <h3>Draw or upload your signature</h3>
                 </div>
                 <canvas id="signaturePad" class="signature-pad" width="800" height="220" aria-label="Draw signature here"></canvas>
-                <div class="signature-actions">
+                <p id="signatureCleanInfo" class="signature-clean-info">Blank space is trimmed automatically. Upload on light paper for automatic background removal.</p><div class="signature-actions">
                   <button class="secondary-button" id="clearSignature" type="button">Clear</button>
                   <button class="secondary-button" id="uploadSignature" type="button">Upload signature image</button>
                 </div>
                 <button class="secondary-button place-signature-button" id="placeSignature" type="button" disabled>Place on this page</button>
                 <input class="hidden" id="signatureFileInput" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" />
-                <label class="signature-size">Signature size <input id="signatureSize" type="range" min="16" max="45" value="30" /><span id="signatureSizeValue">30%</span></label>
-                <div class="signature-note"><span class="note-lock">✓</span><span>Your files stay on this device. This adds a visible signature mark, not a certificate-based digital signature.</span></div>
+                <label class="signature-size">Signature size <input id="signatureSize" type="range" min="1" max="100" step="0.1" value="30" /><span id="signatureSizeValue">30%</span></label>
+                <div class="signature-note"><span class="note-lock">✓</span><span>Files stay on your device. This adds a visible signature mark, not a certificate-based digital signature.</span></div>
                 <button class="sign-save-button" id="saveSignedPdf" type="button">Save signed PDF copy</button>
                 <p class="signature-status" id="signatureStatus" aria-live="polite">Draw or upload a signature to get started.</p>
               </section>

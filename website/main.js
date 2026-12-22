@@ -1,4 +1,5 @@
 import './styles.css';
+import { cleanSignaturePixels, fitPlacement } from './signature.mjs';
 import { jsPDF } from 'jspdf';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -27,6 +28,19 @@ let currentPlacement = null;
 let currentPageIsUpright = true;
 let isDrawingSignature = false;
 let signatureDrag = null;
+let signatureRenderBusy = false;
+let signatureLoading = false;
+let previewZoom = 1;
+let uploadedSignature = false;
+let signatureUploadSequence = 0;
+const native = window.PulseNative;
+if (native) {
+  document.documentElement.classList.add('native-app');
+  $('#editionLabel').textContent = 'ANDROID EDITION';
+  $('#chooseFolder').textContent = 'Save to Downloads';
+  $('.intro-copy').textContent = 'Open, view and sign PDFs or convert images into PDF and JPG files, right on your phone.';
+  $('#pasteCard').classList.add('hidden');
+}
 
 function notify(message) {
   const toast = $('#toast');
@@ -70,7 +84,7 @@ function isPdf(file) {
 }
 
 function isImage(file) {
-  return file.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(file.name || '');
+  return (file.type || '').startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(file.name || '');
 }
 
 function setFile(file) {
@@ -173,6 +187,25 @@ async function pdfToJpgs(file) {
 }
 
 async function saveFiles(files) {
+  if (native) {
+    for (const file of files) {
+      const token = native.beginSave(file.name, file.blob.type || 'application/octet-stream');
+      if (!token) throw new Error('Could not create a download.');
+      try {
+        for (let offset = 0; offset < file.blob.size; offset += 128 * 1024) {
+          const bytes = new Uint8Array(await file.blob.slice(offset, offset + 128 * 1024).arrayBuffer());
+          let binary = '';
+          for (const byte of bytes) binary += String.fromCharCode(byte);
+          if (!native.writeSaveChunk(token, btoa(binary))) throw new Error('Could not write download.');
+        }
+        if (!native.finishSave(token)) throw new Error('Could not finish download.');
+      } catch (error) {
+        native.cancelSave(token);
+        throw error;
+      }
+    }
+    return;
+  }
   if (outputFolder) {
     const existing = [];
     for (const file of files) {
@@ -260,66 +293,87 @@ function currentPdfPageIsUpright(pageNumber = signPageNumber) {
   return angle === 0;
 }
 
+function pageAspect(pageNumber = signPageNumber) {
+  const box = signingPdf?.getPages()[pageNumber - 1]?.getCropBox();
+  return box ? box.width / box.height : 1;
+}
+
+function normalizePlacement(placement, pageNumber = signPageNumber) {
+  return fitPlacement(placement, signatureAspect, pageAspect(pageNumber));
+}
+
 function updateSignatureOverlay() {
   const overlay = $('#signatureOverlay');
-  const frame = $('#pdfPreview');
   if (!signatureDataUrl || !currentPlacement || !signatureHasPlacement() || !currentPageIsUpright) {
     overlay.classList.add('hidden');
     return;
   }
-  overlay.src = signatureDataUrl;
+  currentPlacement = normalizePlacement(currentPlacement);
+  signaturePlacements.set(signPageNumber, { ...currentPlacement });
+  $('#signatureImage').src = signatureDataUrl;
   overlay.style.left = `${currentPlacement.x * 100}%`;
   overlay.style.top = `${currentPlacement.y * 100}%`;
   overlay.style.width = `${currentPlacement.width * 100}%`;
+  overlay.style.aspectRatio = String(signatureAspect);
   overlay.classList.remove('hidden');
-  $('#signatureSize').value = Math.round(currentPlacement.width * 100);
-  $('#signatureSizeValue').textContent = `${Math.round(currentPlacement.width * 100)}%`;
+  $('#signatureSize').value = currentPlacement.width * 100;
+  $('#signatureSizeValue').textContent = `${Number((currentPlacement.width * 100).toFixed(1))}%`;
 }
 
 async function renderSignaturePage() {
-  if (!signingPreview || !signingPdf) return;
-  const page = await signingPreview.getPage(signPageNumber);
-  const initialViewport = page.getViewport({ scale: 1 });
-  const panelWidth = Math.max(240, $('#signaturePreviewPanel').clientWidth - 30);
-  const scale = Math.min(1.35, panelWidth / initialViewport.width, 590 / initialViewport.height);
-  const viewport = page.getViewport({ scale });
-  const canvas = $('#pdfPageCanvas');
-  const frame = $('#pdfPreview');
-  canvas.width = Math.ceil(viewport.width);
-  canvas.height = Math.ceil(viewport.height);
-  canvas.style.width = `${canvas.width}px`;
-  canvas.style.height = `${canvas.height}px`;
-  frame.style.width = `${canvas.width}px`;
-  frame.style.height = `${canvas.height}px`;
-  frame.style.minHeight = '0';
-  await page.render({ canvasContext: canvas.getContext('2d', { alpha: false }), viewport, background: '#fff' }).promise;
-
-  $('#signPageNumber').textContent = String(signPageNumber);
-  $('#signPageCount').textContent = String(signingPreview.numPages);
-  $('#prevSignPage').disabled = signPageNumber <= 1;
-  $('#nextSignPage').disabled = signPageNumber >= signingPreview.numPages;
-  currentPageIsUpright = currentPdfPageIsUpright();
-  currentPlacement = signaturePlacements.get(signPageNumber) || {
-    x: 0.58,
-    y: 0.79,
-    width: Number($('#signatureSize').value) / 100
-  };
-  $('#placeSignature').disabled = !signatureDataUrl || !currentPageIsUpright;
-  $('#saveSignedPdf').disabled = !signatureDataUrl || signaturePlacements.size === 0;
-  if (!currentPageIsUpright) {
-    signatureStatus('This page is rotated. Choose an upright page to place the signature accurately.', true);
-  } else if (!signatureDataUrl) {
-    signatureStatus('Draw or upload a signature, then place it on this page.');
-  } else if (signatureHasPlacement()) {
-    signatureStatus('Signature placed. Drag it on the page or adjust its size.');
-  } else {
-    signatureStatus('Signature ready. Choose “Place on this page” to add it here.');
+  if (!signingPreview || !signingPdf || signatureRenderBusy) return;
+  signatureRenderBusy = true;
+  $('#prevSignPage').disabled = true;
+  $('#nextSignPage').disabled = true;
+  $('#zoomIn').disabled = true;
+  $('#zoomOut').disabled = true;
+  $('#zoomFit').disabled = true;
+  try {
+    const page = await signingPreview.getPage(signPageNumber);
+    const initialViewport = page.getViewport({ scale: 1 });
+    const panelWidth = Math.max(100, $('#signaturePreviewPanel').clientWidth - 30);
+    const mobile = window.matchMedia('(max-width: 820px)').matches;
+    const scale = Math.min(1.35, panelWidth / initialViewport.width, (mobile ? 760 : 590) / initialViewport.height);
+    const viewport = page.getViewport({ scale: scale * previewZoom });
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = $('#pdfPageCanvas');
+    const frame = $('#pdfPreview');
+    canvas.width = Math.ceil(viewport.width * pixelRatio);
+    canvas.height = Math.ceil(viewport.height * pixelRatio);
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    frame.style.width = `${viewport.width}px`;
+    frame.style.height = `${viewport.height}px`;
+    frame.style.minHeight = '0';
+    await page.render({ canvasContext: canvas.getContext('2d', { alpha: false }), viewport, transform: [pixelRatio, 0, 0, pixelRatio, 0, 0], background: '#fff' }).promise;
+    $('#signPageNumber').textContent = String(signPageNumber);
+    $('#signPageCount').textContent = String(signingPreview.numPages);
+    currentPageIsUpright = currentPdfPageIsUpright();
+    currentPlacement = signaturePlacements.get(signPageNumber) || {
+      x: 0.58, y: 0.79, width: Number($('#signatureSize').value) / 100
+    };
+    $('#placeSignature').disabled = !signatureDataUrl || !currentPageIsUpright;
+    $('#saveSignedPdf').disabled = !signatureDataUrl || signaturePlacements.size === 0;
+    if (!currentPageIsUpright) signatureStatus('This rotated page can be viewed. Choose an upright page to sign.', true);
+    else if (!signatureDataUrl) signatureStatus('Draw or upload a signature, then place it on this page.');
+    else if (signatureHasPlacement()) signatureStatus('Drag to move, or drag the red corner to resize.');
+    else signatureStatus('Signature ready. Choose “Place on this page” to add it here.');
+    updateSignatureOverlay();
+  } finally {
+    signatureRenderBusy = false;
+    $('#prevSignPage').disabled = signPageNumber <= 1;
+    $('#nextSignPage').disabled = !signingPreview || signPageNumber >= signingPreview.numPages;
+    $('#zoomIn').disabled = previewZoom >= 3;
+    $('#zoomOut').disabled = previewZoom <= 1;
+    $('#zoomFit').disabled = previewZoom === 1;
+    $('#zoomFit').textContent = previewZoom === 1 ? 'Fit' : `${Math.round(previewZoom * 100)}%`;
   }
-  updateSignatureOverlay();
 }
 
 async function openSignatureEditor(file) {
-  if (!file || !isPdf(file) || busy) return;
+  if (!file || !isPdf(file) || busy || signatureLoading) return;
+  signatureLoading = true;
+  previewZoom = 1;
   signingFile = file;
   signingBytes = null;
   signingPdf = null;
@@ -327,6 +381,12 @@ async function openSignatureEditor(file) {
   signatureDataUrl = '';
   signatureAspect = 800 / 220;
   signaturePlacements = new Map();
+  signatureUploadSequence++;
+  uploadedSignature = false;
+  $('#signatureSize').value = '30';
+  $('#signatureSizeValue').textContent = '30%';
+  $('#signatureCleanInfo').textContent = 'Blank space is trimmed automatically. Upload on light paper for automatic background removal.';
+  $('#signatureOverlay').classList.add('hidden');
   signPageNumber = 1;
   currentPlacement = null;
   const pad = $('#signaturePad');
@@ -349,11 +409,12 @@ async function openSignatureEditor(file) {
     console.error('Pulse Doc Converter could not open a PDF for signing:', error);
     signatureStatus('Could not open this PDF. It may be protected or damaged.', true);
     throw error;
-  }
+  } finally { signatureLoading = false; }
 }
 
 async function closeSignatureEditor() {
-  if (busy) return;
+  if (busy || signatureRenderBusy || signatureLoading) return;
+  signatureUploadSequence++;
   $('#signatureModal').classList.add('hidden');
   document.body.classList.remove('modal-open');
   if (signingPreview) {
@@ -368,15 +429,44 @@ async function closeSignatureEditor() {
   currentPlacement = null;
 }
 
-function setSignatureFromPad() {
-  const pad = $('#signaturePad');
-  signatureDataUrl = pad.toDataURL('image/png');
-  signatureAspect = pad.width / pad.height;
-  if (signatureHasPlacement()) updateSignatureOverlay();
+function prepareSignature(canvas, removePaper = false) {
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  const result = cleanSignaturePixels(image.data, canvas.width, canvas.height, removePaper);
+  if (!result) {
+    signatureStatus('No visible signature found. Try a darker signature on light paper.', true);
+    return null;
+  }
+  const cropped = document.createElement('canvas');
+  cropped.width = result.width;
+  cropped.height = result.height;
+  cropped.getContext('2d').putImageData(new ImageData(result.pixels, result.width, result.height), 0, 0);
+  return { canvas: cropped, paperRemoved: result.paperRemoved };
+}
+
+function setCleanSignature(result) {
+  if (!result) return;
+  const cropped = result.canvas;
+  signatureDataUrl = cropped.toDataURL('image/png');
+  signatureAspect = cropped.width / cropped.height;
+  for (const [pageNumber, placement] of signaturePlacements) {
+    signaturePlacements.set(pageNumber, normalizePlacement(placement, pageNumber));
+  }
+  if (signatureHasPlacement()) {
+    currentPlacement = signaturePlacements.get(signPageNumber);
+    updateSignatureOverlay();
+  }
+  $('#signatureCleanInfo').textContent = result.paperRemoved
+    ? 'Light paper removed • cropped to ink edges • original proportions preserved'
+    : 'Cropped to visible edges • original proportions preserved';
   $('#placeSignature').disabled = !currentPageIsUpright;
   $('#saveSignedPdf').disabled = signaturePlacements.size === 0;
-  if (!currentPageIsUpright) signatureStatus('This page is rotated. Choose an upright page to place the signature accurately.', true);
+  if (!currentPageIsUpright) signatureStatus('Choose an upright page to place the signature.', true);
   else signatureStatus(signatureHasPlacement() ? 'Signature updated on placed pages.' : 'Signature ready. Choose “Place on this page” to add it.');
+}
+
+function setSignatureFromPad() {
+  setCleanSignature(prepareSignature($('#signaturePad')));
 }
 
 async function saveSignedPdf() {
@@ -398,12 +488,12 @@ async function saveSignedPdf() {
     const image = await documentToSave.embedPng(signatureBytes);
     for (const [pageNumber, placement] of signaturePlacements) {
       const page = documentToSave.getPages()[pageNumber - 1];
-      const pageSize = page.getSize();
+      const pageSize = page.getCropBox();
       const imageWidth = pageSize.width * placement.width;
       const imageHeight = imageWidth / signatureAspect;
       page.drawImage(image, {
-        x: pageSize.width * placement.x,
-        y: pageSize.height * (1 - placement.y) - imageHeight,
+        x: pageSize.x + pageSize.width * placement.x,
+        y: pageSize.y + pageSize.height * (1 - placement.y) - imageHeight,
         width: imageWidth,
         height: imageHeight
       });
@@ -435,26 +525,40 @@ function signaturePoint(event) {
 }
 
 function addUploadedSignature(file) {
-  if (!file || !/^image\/(png|jpeg)$/.test(file.type)) {
-    notify('Choose a PNG or JPG signature image.');
+  if (!file || !(/^image\/(png|jpeg)$/.test(file.type) || /\.(png|jpe?g)$/i.test(file.name))) {
+    signatureStatus('Choose a PNG or JPG signature image.', true);
     return;
   }
+  const sequence = ++signatureUploadSequence;
   const url = URL.createObjectURL(file);
   const image = new Image();
   image.onload = () => {
-    const pad = $('#signaturePad');
-    const context = pad.getContext('2d');
-    context.clearRect(0, 0, pad.width, pad.height);
-    const scale = Math.min((pad.width * 0.9) / image.naturalWidth, (pad.height * 0.8) / image.naturalHeight);
-    const width = image.naturalWidth * scale;
-    const height = image.naturalHeight * scale;
-    context.drawImage(image, (pad.width - width) / 2, (pad.height - height) / 2, width, height);
     URL.revokeObjectURL(url);
-    setSignatureFromPad();
+    if (sequence !== signatureUploadSequence || !signingFile) return;
+    try {
+      const source = document.createElement('canvas');
+      const scale = Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
+      source.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      source.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      source.getContext('2d').drawImage(image, 0, 0, source.width, source.height);
+      const result = prepareSignature(source, true);
+      if (!result) return;
+      // The high-resolution cropped source is used in PDF export; this is just its preview.
+      const pad = $('#signaturePad');
+      const context = pad.getContext('2d');
+      context.clearRect(0, 0, pad.width, pad.height);
+      const previewScale = Math.min(pad.width * .92 / result.canvas.width, pad.height * .9 / result.canvas.height);
+      const width = result.canvas.width * previewScale, height = result.canvas.height * previewScale;
+      context.drawImage(result.canvas, (pad.width - width) / 2, (pad.height - height) / 2, width, height);
+      uploadedSignature = true;
+      setCleanSignature(result);
+    } catch (error) {
+      signatureStatus('Could not prepare that signature image.', true);
+    }
   };
   image.onerror = () => {
     URL.revokeObjectURL(url);
-    signatureStatus('Could not read that signature image. Try a PNG or JPG.', true);
+    if (sequence === signatureUploadSequence) signatureStatus('Could not read that signature image. Try a PNG or JPG.', true);
   };
   image.src = url;
 }
@@ -481,6 +585,7 @@ async function pasteFromClipboard() {
 }
 
 async function chooseFolder() {
+  if (native) { notify('Files are saved to Downloads / Pulse Doc Converter.'); return; }
   if (!window.showDirectoryPicker) {
     notify('Folder saving is not supported in this browser. Files will download normally.');
     return;
@@ -534,11 +639,7 @@ formatCards.forEach(card => card.addEventListener('click', () => {
 
 $('#placeSignature').addEventListener('click', () => {
   if (!signatureDataUrl || !currentPageIsUpright) return;
-  currentPlacement = {
-    x: 0.58,
-    y: 0.79,
-    width: Number($('#signatureSize').value) / 100
-  };
+  currentPlacement = normalizePlacement({ x: 0.58, y: 0.79, width: Number($('#signatureSize').value) / 100 });
   signaturePlacements.set(signPageNumber, { ...currentPlacement });
   updateSignatureOverlay();
   $('#saveSignedPdf').disabled = false;
@@ -548,6 +649,9 @@ $('#clearSignature').addEventListener('click', () => {
   const pad = $('#signaturePad');
   pad.getContext('2d').clearRect(0, 0, pad.width, pad.height);
   signatureDataUrl = '';
+  signatureUploadSequence++;
+  uploadedSignature = false;
+  $('#signatureCleanInfo').textContent = 'Blank space is trimmed automatically. Upload on light paper for automatic background removal.';
   signaturePlacements.clear();
   currentPlacement = null;
   $('#signatureOverlay').classList.add('hidden');
@@ -564,6 +668,12 @@ $('#signatureFileInput').addEventListener('change', () => {
 $('#signaturePad').addEventListener('pointerdown', event => {
   const pad = $('#signaturePad');
   const context = pad.getContext('2d');
+  if (isDrawingSignature || !event.isPrimary || busy) return;
+  signatureUploadSequence++;
+  if (uploadedSignature) {
+    context.clearRect(0, 0, pad.width, pad.height);
+    uploadedSignature = false;
+  }
   const point = signaturePoint(event);
   isDrawingSignature = true;
   pad.setPointerCapture(event.pointerId);
@@ -573,9 +683,11 @@ $('#signaturePad').addEventListener('pointerdown', event => {
   context.lineCap = 'round';
   context.lineJoin = 'round';
   context.strokeStyle = '#17202b';
+  context.lineTo(point.x + .01, point.y + .01);
+  context.stroke();
 });
 $('#signaturePad').addEventListener('pointermove', event => {
-  if (!isDrawingSignature) return;
+  if (!isDrawingSignature || !event.isPrimary) return;
   const point = signaturePoint(event);
   const context = $('#signaturePad').getContext('2d');
   context.lineTo(point.x, point.y);
@@ -590,7 +702,7 @@ $('#signaturePad').addEventListener('pointerup', finishSignatureStroke);
 $('#signaturePad').addEventListener('pointercancel', finishSignatureStroke);
 $('#signatureSize').addEventListener('input', () => {
   const value = Number($('#signatureSize').value);
-  $('#signatureSizeValue').textContent = `${value}%`;
+  $('#signatureSizeValue').textContent = `${Number(value.toFixed(1))}%`;
   if (!currentPlacement) currentPlacement = { x: 0.58, y: 0.79, width: value / 100 };
   else currentPlacement.width = value / 100;
   if (signatureHasPlacement()) {
@@ -599,15 +711,23 @@ $('#signatureSize').addEventListener('input', () => {
   }
 });
 $('#prevSignPage').addEventListener('click', async () => {
-  if (signPageNumber <= 1) return;
+  if (signatureRenderBusy || signPageNumber <= 1) return;
   signPageNumber -= 1;
   await renderSignaturePage();
 });
 $('#nextSignPage').addEventListener('click', async () => {
-  if (!signingPreview || signPageNumber >= signingPreview.numPages) return;
+  if (signatureRenderBusy || !signingPreview || signPageNumber >= signingPreview.numPages) return;
   signPageNumber += 1;
   await renderSignaturePage();
 });
+async function setPreviewZoom(zoom) {
+  if (!signingPreview || signatureRenderBusy || signatureLoading) return;
+  previewZoom = Math.min(3, Math.max(1, zoom));
+  try { await renderSignaturePage(); } catch (error) { signatureStatus('Could not render this page.', true); }
+}
+$('#zoomIn').addEventListener('click', () => setPreviewZoom(previewZoom + .5));
+$('#zoomOut').addEventListener('click', () => setPreviewZoom(previewZoom - .5));
+$('#zoomFit').addEventListener('click', () => setPreviewZoom(1));
 $('#saveSignedPdf').addEventListener('click', saveSignedPdf);
 $('#closeSignature').addEventListener('click', closeSignatureEditor);
 $('#signatureModal').addEventListener('click', event => {
@@ -615,25 +735,44 @@ $('#signatureModal').addEventListener('click', event => {
 });
 $('#signatureOverlay').addEventListener('pointerdown', event => {
   const overlay = $('#signatureOverlay');
-  if (overlay.classList.contains('hidden')) return;
+  if (overlay.classList.contains('hidden') || signatureDrag || !event.isPrimary || busy) return;
   event.preventDefault();
   const rect = overlay.getBoundingClientRect();
-  signatureDrag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  signatureDrag = {
+    pointerId: event.pointerId,
+    mode: event.target.closest('#signatureResize') ? 'resize' : 'move',
+    x: event.clientX - rect.left, y: event.clientY - rect.top,
+    startX: event.clientX, startY: event.clientY, startWidth: currentPlacement.width
+  };
   overlay.setPointerCapture(event.pointerId);
 });
 $('#signatureOverlay').addEventListener('pointermove', event => {
-  if (!signatureDrag) return;
+  if (!signatureDrag || event.pointerId !== signatureDrag.pointerId) return;
   const frame = $('#pdfPreview').getBoundingClientRect();
-  const width = currentPlacement.width;
-  const overlayHeight = (frame.width * width / signatureAspect) / frame.height;
-  currentPlacement.x = Math.max(0, Math.min(1 - width, (event.clientX - frame.left - signatureDrag.x) / frame.width));
-  currentPlacement.y = Math.max(0, Math.min(1 - overlayHeight, (event.clientY - frame.top - signatureDrag.y) / frame.height));
-  signaturePlacements.set(signPageNumber, { ...currentPlacement });
+  if (signatureDrag.mode === 'resize') {
+    const dx = event.clientX - signatureDrag.startX;
+    const dy = event.clientY - signatureDrag.startY;
+    const slope = 1 / signatureAspect;
+    const dw = (dx + dy * slope) / (1 + slope * slope);
+    currentPlacement.width = signatureDrag.startWidth + dw / frame.width;
+  } else {
+    currentPlacement.x = (event.clientX - frame.left - signatureDrag.x) / frame.width;
+    currentPlacement.y = (event.clientY - frame.top - signatureDrag.y) / frame.height;
+  }
   updateSignatureOverlay();
 });
-const finishSignatureDrag = () => { signatureDrag = null; };
+const finishSignatureDrag = event => {
+  if (signatureDrag?.pointerId === event.pointerId) signatureDrag = null;
+};
 $('#signatureOverlay').addEventListener('pointerup', finishSignatureDrag);
 $('#signatureOverlay').addEventListener('pointercancel', finishSignatureDrag);
+$('#signatureOverlay').addEventListener('lostpointercapture', finishSignatureDrag);
+$('#signatureResize').addEventListener('keydown', event => {
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  currentPlacement.width += ['ArrowUp', 'ArrowRight'].includes(event.key) ? .01 : -.01;
+  updateSignatureOverlay();
+});
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !$('#signatureModal').classList.contains('hidden')) closeSignatureEditor();
 });
@@ -647,10 +786,48 @@ $('#themeButton').addEventListener('click', () => {
   localStorage.setItem('pulse-theme', dark ? 'dark' : 'light');
 });
 if (localStorage.getItem('pulse-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
-if (!window.showDirectoryPicker) $('#chooseFolder').textContent = 'Files download automatically';
+if (!native && !window.showDirectoryPicker) $('#chooseFolder').textContent = 'Files download automatically';
 
 window.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
     // Let the browser deliver the paste event; it contains the clipboard file when available.
   }
+});
+
+// Native Android file intents deliver a temporary, read-only content URI stream.
+if (native) {
+  window.openPulsePdf = async (url, name) => {
+    try {
+      if (busy || signatureRenderBusy || signatureLoading) { notify('Finish the current operation, then reopen the PDF.'); return; }
+      if (signingFile) {
+        if (signaturePlacements.size && !window.confirm('Open the new PDF and discard current unsaved signature placements?')) return;
+        await closeSignatureEditor();
+      }
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('PDF could not be read.');
+      const blob = await response.blob();
+      const file = new File([blob], name || 'Document.pdf', { type: 'application/pdf' });
+      setFile(file);
+      await openSignatureEditor(file);
+    } catch (error) {
+      notify('Unable to open that PDF. Try selecting it in Pulse.');
+    } finally {
+      native.releaseIncoming(url);
+    }
+  };
+  window.pulseBack = () => {
+    if (signingFile) {
+      if (!busy && !signatureRenderBusy && !signatureLoading && (!signaturePlacements.size || window.confirm('Close this PDF and discard unsaved signature placements?'))) closeSignatureEditor();
+      return true;
+    }
+    return false;
+  };
+  native.ready();
+}
+let previewResizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(previewResizeTimer);
+  previewResizeTimer = setTimeout(() => {
+    if (signingPreview && !signatureRenderBusy && !busy) renderSignaturePage().catch(console.error);
+  }, 160);
 });
