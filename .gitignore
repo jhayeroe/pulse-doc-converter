@@ -6,3 +6,11 @@ site-dist/
 .DS_Store
 Thumbs.db
 npm-debug.log*
+
+# Android generated outputs and private signing material
+android-web-dist/
+android/.gradle/
+android/local.properties
+android/**/build/
+android/*.jks
+android/*.keystore

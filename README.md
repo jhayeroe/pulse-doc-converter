@@ -34,3 +34,29 @@ Build the static website with `npm run build:site`. GitHub Actions publishes it 
 ## Privacy
 
 Conversion runs on the user's computer. Documents are not uploaded to a server.
+
+## Android app (Android 10 and newer)
+
+The Android edition uses the same locally bundled converter and PDF signature interface as the website. No document upload or conversion server is needed. It registers as a handler for `application/pdf` so the file manager's **Open with** and **Share** options can open a PDF directly in the viewer. Supported PDFs can also be selected within Pulse and opened using **Open & sign PDF**. Use a current Android System WebView.
+
+Downloads are written to **Downloads/Pulse Doc Converter**. The original document stays unchanged when saving a signed copy. Uploaded signatures on light paper are cleaned and automatically cropped to their visible edges; drawings and transparent PNGs are trimmed too. The resize slider and red corner handle preserve the cropped aspect ratio and constrain the signature to the visible PDF page. Lighting/shadows, dark backgrounds, and very faint ink can affect automatic extraction. Signing rotated pages is not yet supported.
+
+Download Android APKs from [Releases](https://github.com/jhayeroe/pulse-doc-converter/releases). Debug previews have a separate `com.rs8.pulse.docconverter.preview` ID and temporary signing certificate. They should not be treated as permanently updatable installations. The production application ID is `com.rs8.pulse.docconverter`.
+
+### Android build and stable signing
+
+GitHub Actions builds the web assets and Android project and runs signature tests. To release a permanently updatable APK, configure the following repository Actions secrets using a private, securely backed-up Android release keystore (never commit it):
+- `PULSE_ANDROID_KEYSTORE_B64`
+- `PULSE_ANDROID_STORE_PASSWORD`
+- `PULSE_ANDROID_KEY_ALIAS`
+- `PULSE_ANDROID_KEY_PASSWORD`
+
+Without those secrets, Actions publishes an internal-test preview APK only. Use the same release key for every production update and increase `versionCode` and `versionName` in `android/app/build.gradle` before each new production release.
+
+Local development (JDK 17, Gradle 8.10.2, Android SDK 35):
+```sh
+npm install
+npm run test:signature
+npm run build:android-web
+gradle -p android :app:assembleDebug
+```

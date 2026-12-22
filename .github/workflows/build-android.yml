@@ -1,0 +1,122 @@
+name: Build Pulse Doc Converter Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'website/**'
+      - 'tests/**'
+      - 'vite.android.config.mjs'
+      - 'package.json'
+      - '.github/workflows/build-android.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pulse-doc-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      variant: ${{ steps.build.outputs.variant }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Android SDK platform and build tools
+        shell: bash
+        run: |
+          SDK_MANAGER=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)
+          test -x "$SDK_MANAGER"
+          "$SDK_MANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Install web dependencies
+        run: npm install
+      - name: Test signature preparation and placement
+        run: npm run test:signature
+      - name: Bundle offline web editor
+        run: npm run build:android-web
+      - name: Build Android APK
+        id: build
+        env:
+          KEYSTORE_B64: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.PULSE_ANDROID_KEYSTORE_B64 || '' }}
+          PULSE_ANDROID_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.PULSE_ANDROID_STORE_PASSWORD || '' }}
+          PULSE_ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.PULSE_ANDROID_KEY_ALIAS || '' }}
+          PULSE_ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.PULSE_ANDROID_KEY_PASSWORD || '' }}
+        shell: bash
+        run: |
+          mkdir -p apk
+          if [ -n "$KEYSTORE_B64" ]; then
+            : "${PULSE_ANDROID_STORE_PASSWORD:?Configure signing store password}"
+            : "${PULSE_ANDROID_KEY_ALIAS:?Configure signing alias}"
+            : "${PULSE_ANDROID_KEY_PASSWORD:?Configure signing key password}"
+            export PULSE_ANDROID_KEYSTORE="$RUNNER_TEMP/pulse-doc-converter.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$PULSE_ANDROID_KEYSTORE"
+            chmod 600 "$PULSE_ANDROID_KEYSTORE"
+            trap 'rm -f "$PULSE_ANDROID_KEYSTORE"' EXIT
+            gradle -p android :app:assembleRelease
+            cp android/app/build/outputs/apk/release/app-release.apk apk/Pulse-Doc-Converter.apk
+            echo "variant=release" >> "$GITHUB_OUTPUT"
+          else
+            gradle -p android :app:assembleDebug
+            cp android/app/build/outputs/apk/debug/app-debug.apk apk/Pulse-Doc-Preview.apk
+            echo "variant=preview" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose apk/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-Doc-Converter-Android-${{ steps.build.outputs.variant }}
+          path: apk/*.apk
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pulse-Doc-Converter-Android-${{ needs.build.outputs.variant }}
+          path: apk
+      - name: Publish installable APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ needs.build.outputs.variant }}
+        shell: bash
+        run: |
+          VERSION=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" android/app/build.gradle | head -1)
+          TAG="android-v$VERSION"
+          if [ "$VARIANT" = preview ]; then
+            TAG="$TAG-preview"
+            TITLE="Pulse Doc Converter Android $VERSION Preview"
+            NOTES="Test APK with PDF Open with / Share support, auto signature cropping, light-paper removal, and proportional resizing. Preview builds use a separate app ID and temporary debug certificates; uninstall an older preview if Android rejects the update. The final app requires private release-signing secrets."
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" apk/*.apk --clobber
+            else
+              gh release create "$TAG" apk/*.apk --target "$GITHUB_SHA" --prerelease --title "$TITLE" --notes "$NOTES"
+            fi
+          else
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "This release version already exists. Increment versionCode/versionName for the next release." >&2
+              exit 1
+            fi
+            gh release create "$TAG" apk/*.apk --target "$GITHUB_SHA" --title "Pulse Doc Converter Android $VERSION" --notes "Android app with PDF file opening, local PDF viewer/signature editor, automatic signature trimming and proportional resize."
+          fi

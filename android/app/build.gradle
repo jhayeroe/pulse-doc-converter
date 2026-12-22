@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+def signingPath = System.getenv('PULSE_ANDROID_KEYSTORE')
+android {
+    namespace 'com.rs8.pulse.docconverter'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.rs8.pulse.docconverter'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.1.0'
+    }
+    signingConfigs {
+        if (signingPath) {
+            release {
+                storeFile file(signingPath)
+                storePassword System.getenv('PULSE_ANDROID_STORE_PASSWORD')
+                keyAlias System.getenv('PULSE_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('PULSE_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+        }
+        release {
+            if (signingPath) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    sourceSets {
+        main.assets.srcDirs = [rootProject.file('../android-web-dist')]
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
