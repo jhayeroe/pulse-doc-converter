@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Pulse Doc Converter",
+  "short_name": "Pulse Doc",
+  "description": "Open, sign and convert PDF and image files privately, on your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#f4f6f8",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ],
+  "share_target": {
+    "action": "./share-pdf",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {"files":[{"name":"document","accept":["application/pdf",".pdf","image/png",".png","image/jpeg",".jpg",".jpeg","image/webp",".webp","image/bmp",".bmp"]}]}
+  },
+  "file_handlers": [
+    {"action":"./","accept":{"application/pdf":[".pdf"]},"launch_type":"multiple-clients"}
+  ]
+}

@@ -35,17 +35,27 @@ Build the static website with `npm run build:site`. GitHub Actions publishes it 
 
 Conversion runs on the user's computer. Documents are not uploaded to a server.
 
-## Android app (Android 10 and newer)
+## Install from Chrome (recommended: PWA)
+
+Open https://jhayeroe.github.io/pulse-doc-converter/ in Chrome and choose **Install app** (from the website or Chrome's menu). This creates an installed, standalone web app on compatible devices, not just a URL shortcut. No APK download or separate signing key is required. Chrome may fall back to a shortcut if the device or installation service does not support a full web app installation.
+
+On Android, select a PDF or supported image in the phone's file manager, use **Share**, and choose **Pulse Doc Converter**. The file is received on-device and PDFs open directly in the viewer/signature editor. Android Chrome does not currently offer native PDF **Open with** associations via the web File Handling API. Supported desktop browsers can register the installed app to open PDF files directly.
+
+The app shell and PDF/conversion libraries are cached after the first successful online visit. Offline conversion and signing work locally; when updated, the next app launch after closing older instances uses the new version. The PDF or image received via Share is transferred temporarily through local IndexedDB and removed when read; abandoned handoffs are purged after their ten-minute expiry on a subsequent app interaction. The sharing path accepts one supported file up to 100 MB; larger files can be selected through the normal file picker subject to device resources.
+
+The signature editor retains automatic crop, light-paper background removal, proportional resizing, and signed-copy export.
+
+## Legacy optional Android APK (Android 10 and newer)
 
 The Android edition uses the same locally bundled converter and PDF signature interface as the website. No document upload or conversion server is needed. It registers as a handler for `application/pdf` so the file manager's **Open with** and **Share** options can open a PDF directly in the viewer. Supported PDFs can also be selected within Pulse and opened using **Open & sign PDF**. Use a current Android System WebView.
 
 Downloads are written to **Downloads/Pulse Doc Converter**. The original document stays unchanged when saving a signed copy. Uploaded signatures on light paper are cleaned and automatically cropped to their visible edges; drawings and transparent PNGs are trimmed too. The resize slider and red corner handle preserve the cropped aspect ratio and constrain the signature to the visible PDF page. Lighting/shadows, dark backgrounds, and very faint ink can affect automatic extraction. Signing rotated pages is not yet supported.
 
-Download Android APKs from [Releases](https://github.com/jhayeroe/pulse-doc-converter/releases). Debug previews have a separate `com.rs8.pulse.docconverter.preview` ID and temporary signing certificate. They should not be treated as permanently updatable installations. The production application ID is `com.rs8.pulse.docconverter`.
+If intentionally testing the legacy native wrapper, download Android APKs from [Releases](https://github.com/jhayeroe/pulse-doc-converter/releases). Debug previews have a separate `com.rs8.pulse.docconverter.preview` ID and temporary signing certificate. They should not be treated as permanently updatable installations. The production application ID is `com.rs8.pulse.docconverter`.
 
 ### Android build and stable signing
 
-GitHub Actions builds the web assets and Android project and runs signature tests. To release a permanently updatable APK, configure the following repository Actions secrets using a private, securely backed-up Android release keystore (never commit it):
+The optional native GitHub Actions workflow is manual-only and builds the web assets and Android project and runs signature tests. To release a permanently updatable APK, configure the following repository Actions secrets using a private, securely backed-up Android release keystore (never commit it):
 - `PULSE_ANDROID_KEYSTORE_B64`
 - `PULSE_ANDROID_STORE_PASSWORD`
 - `PULSE_ANDROID_KEY_ALIAS`

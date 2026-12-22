@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f4f6f8" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
+    <link rel="icon" type="image/svg+xml" href="/pulse-icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="description" content="Convert pasted images to PDF or JPG, and PDF pages to separate JPG images. Files stay on your device." />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'" />
     <title>Pulse Doc Converter</title>
@@ -16,7 +18,7 @@
           <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><defs><linearGradient id="pulseMark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f04450"/><stop offset="1" stop-color="#b81220"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="12" fill="url(#pulseMark)"/><path d="M13 8.5h9l6 6v16H13a2 2 0 0 1-2-2v-18a2 2 0 0 1 2-2Z" fill="#fff" opacity=".96"/><path d="M22 8.5v5a1 1 0 0 0 1 1h5" fill="none" stroke="#f7b1b5" stroke-width="1.4"/><path d="M14.5 21h3l2-4.5 3.1 9 2.3-5h3.6" fill="none" stroke="#c61b29" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span class="brand-name">PULSE <b>DOC</b></span>
         </a>
-        <div class="topbar-right"><a class="install-link" id="androidAppLink" href="https://github.com/jhayeroe/pulse-doc-converter/releases" target="_blank" rel="noreferrer">Android app ↗</a><span class="local-pill"><i></i> FILES STAY ON YOUR DEVICE</span><button class="icon-button" id="themeButton" title="Switch theme" aria-label="Switch theme">◐</button></div>
+        <div class="topbar-right"><button type="button" class="install-button hidden" id="installApp" title="Install Pulse Doc Converter as an app"><span aria-hidden="true">＋</span> Install app</button><span class="local-pill"><i></i> FILES STAY ON YOUR DEVICE</span><button class="icon-button" id="themeButton" title="Switch theme" aria-label="Switch theme">◐</button></div>
       </header>
 
       <main id="top">
